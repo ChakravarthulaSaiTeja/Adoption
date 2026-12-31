@@ -114,6 +114,7 @@ def test_validate_param():
             validate_param(bad)
 
 
+@pytest.mark.sqlite_only
 def test_secrets_not_in_db(conn):
     save_secrets({"access_token": "SECRET-TOKEN-123"})
     assert load_secrets()["access_token"] == "SECRET-TOKEN-123"

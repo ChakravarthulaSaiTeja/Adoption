@@ -128,6 +128,7 @@ def test_unknown_it_arrived(conn, tmp_path):
     assert rec.status == "sent" and rec.method == "api"
 
 
+@pytest.mark.sqlite_only
 def test_move_is_atomic_against_a_stale_reader(conn, tmp_path):
     """Another session sends the message between this session's read and its write."""
     import sqlite3

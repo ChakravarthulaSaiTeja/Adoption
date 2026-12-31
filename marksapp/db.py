@@ -1,4 +1,8 @@
-"""SQLite storage: one file in the data folder, created on first use."""
+"""Storage: a local SQLite file on the Mac, or a Turso (libSQL) database online.
+
+Set TURSO_DATABASE_URL (and TURSO_AUTH_TOKEN) to use Turso; Vercel's Turso integration
+sets both. The rest of the app sees the same sqlite3-style connection either way.
+"""
 from __future__ import annotations
 
 import os
@@ -62,12 +66,148 @@ def now_iso() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
 
-def init_db(conn: sqlite3.Connection) -> None:
+def init_db(conn) -> None:
     conn.executescript(SCHEMA)
     conn.commit()
 
 
-def connect(path: str | Path | None = None, check_same_thread: bool = True) -> sqlite3.Connection:
+class Row:
+    """What sqlite3.Row gives the app: row["col"], row[0], keys(), tuple(row), dict(row)."""
+    __slots__ = ("_keys", "_values", "_index")
+
+    def __init__(self, keys, values):
+        # Column names are matched without regard to case, as sqlite3.Row does (Turso can report
+        # some names in capitals, e.g. ACTION).
+        self._keys = tuple(k.lower() for k in keys)
+        self._values = tuple(values)
+        self._index = {k: i for i, k in enumerate(self._keys)}
+
+    def __getitem__(self, key):
+        if isinstance(key, str):
+            return self._values[self._index[key.lower()]]
+        return self._values[key]
+
+    def keys(self):
+        return list(self._keys)
+
+    def __iter__(self):
+        return iter(self._values)
+
+    def __len__(self):
+        return len(self._values)
+
+    def __eq__(self, other):
+        if isinstance(other, Row):
+            return self._keys == other._keys and self._values == other._values
+        if isinstance(other, tuple):
+            return self._values == other
+        return NotImplemented
+
+    def __repr__(self):
+        return f"Row({dict(zip(self._keys, self._values))!r})"
+
+
+class _RowCursor:
+    def __init__(self, cur):
+        self._cur = cur
+        self._keys = [d[0] for d in (cur.description or ())]
+        # libsql reports these for the whole connection at the time they are read, so take them now:
+        # a later insert (e.g. the audit log in the same transaction) must not change them.
+        self._rowcount = cur.rowcount
+        self._lastrowid = cur.lastrowid
+
+    @property
+    def rowcount(self):
+        return self._rowcount
+
+    @property
+    def lastrowid(self):
+        return self._lastrowid
+
+    @property
+    def description(self):
+        return self._cur.description
+
+    def fetchone(self):
+        r = self._cur.fetchone()
+        return None if r is None else Row(self._keys, r)
+
+    def fetchall(self):
+        return [Row(self._keys, r) for r in self._cur.fetchall()]
+
+    def __iter__(self):
+        return iter(self.fetchall())
+
+
+class LibsqlConnection:
+    """A libsql (Turso) connection that behaves like the sqlite3 one the engine was written for."""
+
+    def __init__(self, raw):
+        self._raw = raw
+
+    def execute(self, sql, params=()):
+        return _RowCursor(self._raw.execute(sql, tuple(params)))
+
+    def executemany(self, sql, seq):
+        rows = [tuple(p) for p in seq]
+        if rows:
+            self._raw.executemany(sql, rows)
+
+    def executescript(self, script):
+        self._raw.executescript(script)
+
+    def commit(self):
+        self._raw.commit()
+
+    def rollback(self):
+        self._raw.rollback()
+
+    def close(self):
+        try:
+            self._raw.close()
+        except Exception:
+            pass
+
+    @property
+    def in_transaction(self):
+        return bool(self._raw.in_transaction)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        if exc_type is None:
+            self._raw.commit()
+        else:
+            self._raw.rollback()
+        return False
+
+
+def _turso_url() -> str | None:
+    return os.environ.get("TURSO_DATABASE_URL") or os.environ.get("LIBSQL_URL") or None
+
+
+def using_turso() -> bool:
+    return _turso_url() is not None
+
+
+def _libsql_connect(url: str, auth_token: str = ""):
+    import libsql
+    return libsql.connect(url, auth_token=auth_token)
+
+
+_initialised: set[str] = set()
+
+
+def connect(path: str | Path | None = None, check_same_thread: bool = True):
+    url = _turso_url() if path is None else None
+    if url:
+        token = os.environ.get("TURSO_AUTH_TOKEN") or os.environ.get("LIBSQL_AUTH_TOKEN") or ""
+        conn = LibsqlConnection(_libsql_connect(url, auth_token=token))
+        if url not in _initialised:  # create tables once per process, not on every request
+            init_db(conn)
+            _initialised.add(url)
+        return conn
     db_path = Path(path) if path is not None else data_dir() / "marks.db"
     conn = sqlite3.connect(db_path, check_same_thread=check_same_thread)
     conn.row_factory = sqlite3.Row
