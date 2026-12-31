@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{%- from "_icons.html" import icon -%}
+{% block title %}Contacts · Marks to Parents{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Contacts</h1><p class="muted">{{ total }} students and their parents' WhatsApp numbers.</p></div>
+
+{% for g in shared %}
+<div class="card">
+  <h3>One number, {{ g|length }} students</h3>
+  <p>{{ pretty(g[0].phone) }}: {% for s in g %}<strong>{{ s.name }}</strong>{% if not loop.last %} &amp; {% endif %}{% endfor %}</p>
+  <p class="hint">If they are brothers or sisters, some parents have more than one child on the list: confirm it. If not, fix the wrong number. Until then their messages can't be approved.</p>
+  <form method="post" action="/contacts/shared/confirm"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="phone" value="{{ g[0].phone }}"><button class="btn primary block">Yes, same parent</button></form>
+</div>
+{% endfor %}
+{% for f in foreign %}
+<div class="card">
+  <h3>{{ f.s.name }}: {{ f.s.phone }}</h3>
+  <p class="hint">This isn't an Indian (+91) number.{% if f.missing_91 %} It looks like an Indian mobile with the 91 missing — if so, <a href="/contacts/{{ f.s.id }}/edit">edit it</a> as +91 {{ f.s.phone[1:] }}.{% endif %} Messages to it can't be approved until you confirm it.</p>
+  <form method="post" action="/contacts/foreign/{{ f.s.id }}/confirm"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn block">Yes, this number is right</button></form>
+</div>
+{% endfor %}
+{% if tip_name_line %}<div class="note note-info">Some parents have more than one child on the list. Turn on “Start each message with the student's name” in <a href="/settings">Settings</a> so they can tell the messages apart.</div>{% endif %}
+
+<form method="get" action="/contacts" class="inline mt" role="search">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search by name" aria-label="Search by name">
+  <label class="check" style="flex:0 0 auto"><input type="checkbox" name="inactive" value="1" {% if inactive %}checked{% endif %} onchange="this.form.submit()">Inactive too</label>
+</form>
+<ul class="list mt">
+{% for s in students %}
+  <li><a class="row" href="/contacts/{{ s.id }}/edit">
+    <span class="grow"><strong>{{ s.name }}</strong>
+      <span class="sub">{% if s.phone %}{{ pretty(s.phone) }}{% else %}⚠ {{ s.phone_raw or "no number" }}{% endif %}{% if s.section %} · {{ s.section }}{% endif %}</span></span>
+    {% if not s.active %}{{ chip("Inactive") }}{% elif not s.phone %}{{ chip("Check number", "red") }}{% endif %}
+    {{ icon("chev") }}</a></li>
+{% else %}
+  <li class="row muted">{% if q %}No one matches “{{ q }}”.{% else %}No students yet. Upload your contact list below.{% endif %}</li>
+{% endfor %}
+</ul>
+
+<div class="card">
+  <h2>Upload a contact list</h2>
+  <p class="hint">Excel, CSV or PDF with student names and parents' WhatsApp numbers. You'll see the changes before anything is saved.</p>
+  <form method="post" action="/contacts/upload" enctype="multipart/form-data" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="file" name="file" accept=".xlsx,.xls,.csv,.pdf" required>
+    <button class="btn primary block">Upload and review</button>
+  </form>
+</div>
+<details class="card">
+  <summary>Add a student</summary>
+  <form method="post" action="/contacts/add" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Name<input type="text" name="name" required autocomplete="off"></label>
+    <label>Parent's WhatsApp number<input type="tel" name="phone" required placeholder="98765 43210 or +971…"></label>
+    <label>Section (optional)<input type="text" name="section"></label>
+    <button class="btn primary block">Add student</button>
+  </form>
+</details>
+{% endblock %}

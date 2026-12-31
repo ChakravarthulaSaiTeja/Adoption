@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Review contacts · Marks to Parents{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Review the contact list</h1><p class="muted">{{ st.filename }} · {{ st.rows|length }} rows read. Nothing changes until you press Apply.</p></div>
+
+<form method="get" action="/contacts/review/{{ pid }}" class="card stack">
+  <h3>Columns</h3>
+  <div class="grid3">
+    <label>Name<select name="name_col" onchange="this.form.submit()">{% for c, label in st.columns %}<option value="{{ c }}" {% if c == st.name_col %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label>WhatsApp<select name="phone_col" onchange="this.form.submit()">{% for c, label in st.columns %}<option value="{{ c }}" {% if c == st.phone_col %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label>Section<select name="section_col" onchange="this.form.submit()"><option value="none">None</option>{% for c, label in st.columns %}<option value="{{ c }}" {% if c == st.section_col %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  </div>
+  <noscript><button class="btn">Update</button></noscript>
+</form>
+
+<ul class="list">
+{% for r in st.rows[:5] %}
+  <li class="row"><span class="grow"><strong>{{ r.name or "(no name)" }}</strong><span class="sub">{{ r.phone.raw }}{% if r.phone.e164 %} → {{ pretty(r.phone.e164) }}{% else %} · ⚠ {{ r.phone.problem }}{% endif %}</span></span></li>
+{% endfor %}
+</ul>
+
+<div class="stats">
+  <div class="stat"><b>{{ d.new|length }}</b><span>New students</span></div>
+  <div class="stat"><b>{{ d.phone_changed|length }}</b><span>Changed numbers</span></div>
+  <div class="stat"><b>{{ d.missing|length }}</b><span>Will become inactive</span></div>
+  <div class="stat"><b>{{ d.duplicate_names|length + d.invalid|length + d.bad_numbers|length + d.shared_numbers|length }}</b><span>Need attention</span></div>
+</div>
+
+{% if d.bad_numbers %}<div class="card"><h3>Numbers to check</h3>{% for r in d.bad_numbers %}<p>{{ r.name }} (row {{ r.line_no }}): “{{ r.phone.raw }}” — {{ r.phone.problem }}</p>{% endfor %}<p class="hint">New students are saved without a number; fix it afterwards. A saved valid number is never replaced by a bad one.</p></div>{% endif %}
+{% if d.duplicate_names %}<div class="card"><h3>Same name more than once — not applied</h3>{% for g in d.duplicate_names %}<p>{% for r in g %}{{ r.name }} (row {{ r.line_no }}){% if not loop.last %} / {% endif %}{% endfor %}</p>{% endfor %}<p class="hint">Fix these in the file, or add the students by hand.</p></div>{% endif %}
+{% if d.shared_numbers %}<div class="card"><h3>Same number for more than one student</h3>{% for g in d.shared_numbers %}<p>{{ g|join(" & ") }}</p>{% endfor %}<p class="hint">You'll be asked to confirm each one on Contacts.</p></div>{% endif %}
+{% if d.phone_changed %}<details class="card"><summary>Changed numbers ({{ d.phone_changed|length }})</summary>{% for sid, r, old in d.phone_changed %}<p>{{ names.get(sid) }}: {{ pretty(old or "") or "none" }} → {{ pretty(r.phone.e164) }}</p>{% endfor %}</details>{% endif %}
+{% if d.new %}<details class="card"><summary>New students ({{ d.new|length }})</summary><p>{% for r in d.new %}{{ r.name }}{% if not loop.last %}, {% endif %}{% endfor %}</p></details>{% endif %}
+{% if d.missing %}<details class="card"><summary>Not in this file — will become inactive ({{ d.missing|length }})</summary><p>{% for sid in d.missing %}{{ names.get(sid) }}{% if not loop.last %}, {% endif %}{% endfor %}</p><p class="hint">They are kept, not deleted.</p></details>{% endif %}
+{% if d.invalid %}<details class="card"><summary>Rows without a name — not applied ({{ d.invalid|length }})</summary>{% for r in d.invalid %}<p>Row {{ r.line_no }}: {{ r.phone.raw }}</p>{% endfor %}</details>{% endif %}
+
+<form method="post" action="/contacts/review/{{ pid }}/apply" class="actions">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="name_col" value="{{ st.name_col }}"><input type="hidden" name="phone_col" value="{{ st.phone_col }}">
+  <input type="hidden" name="section_col" value="{{ st.section_col if st.section_col is not none else 'none' }}">
+  <button class="btn primary">Apply changes</button><a class="btn" href="/contacts">Cancel</a>
+</form>
+{% endblock %}

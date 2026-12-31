@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ s.name }} · Marks to Parents{% endblock %}
+{% block content %}
+{% set v = values or {} %}
+<div class="page-head"><a href="/contacts" class="hint">‹ Contacts</a><h1>{{ s.name }}</h1>
+<p class="muted">{% if s.stud_id %}Marks-file ID {{ s.stud_id }}{% else %}Not linked to a marks-file ID yet{% endif %}</p></div>
+{% if error %}<div class="note note-error" role="alert">{{ error }}</div>{% endif %}
+<form method="post" action="/contacts/{{ s.id }}/edit" class="card stack">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Name<input type="text" name="name" value="{{ v.name or s.name }}" required></label>
+  <label>Parent's WhatsApp number<input type="tel" name="phone" value="{{ v.phone if v.phone is defined else (s.phone or s.phone_raw or '') }}"></label>
+  <label>Section<input type="text" name="section" value="{{ v.section if v.section is defined else (s.section or '') }}"></label>
+  <label>Notes<input type="text" name="notes" value="{{ v.notes if v.notes is defined else (s.notes or '') }}"></label>
+  <label class="check"><input type="checkbox" name="active" value="1" {% if s.active %}checked{% endif %}>Active (on the current list)</label>
+  {% if s.stud_id %}<label class="check"><input type="checkbox" name="unlink" value="1">Unlink marks-file ID {{ s.stud_id }} (if it was linked to the wrong student)</label>{% endif %}
+  <button class="btn primary block">Save</button>
+</form>
+{% endblock %}
