@@ -57,3 +57,24 @@ def app_env(tmp_path, monkeypatch):
     """Point the Streamlit app at the same data folder the `conn` fixture uses."""
     monkeypatch.setenv("MARKSAPP_DATA_DIR", str(tmp_path / "data"))
     return tmp_path
+
+
+@pytest.fixture
+def client(conn, monkeypatch):
+    """A browser on the web app, sharing the `conn` fixture's database."""
+    monkeypatch.delenv("VERCEL", raising=False)
+    monkeypatch.delenv("SECRET_KEY", raising=False)
+    from fastapi.testclient import TestClient
+
+    from marksapp.web.main import create_app
+    with TestClient(create_app(), follow_redirects=False) as c:
+        yield c
+
+
+@pytest.fixture
+def logged_in(client):
+    from tests.web import csrf_of
+    page = client.get("/login")
+    client.post("/login", data={"csrf": csrf_of(page.text), "password": "correct horse",
+                                "password2": "correct horse"})
+    return client

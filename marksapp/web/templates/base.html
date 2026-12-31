@@ -1,0 +1,45 @@
+{%- from "_icons.html" import icon -%}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#128C7E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Marks">
+<link rel="apple-touch-icon" href="/static/icon-180.png">
+<link rel="icon" href="/static/icon-180.png">
+<link rel="stylesheet" href="/static/app.css?v=1">
+<title>{% block title %}Marks to Parents{% endblock %}</title>
+</head>
+<body class="{% if logged_in %}with-nav{% endif %}">
+{% if logged_in %}
+<aside class="sidebar" aria-label="Main">
+  <a class="brand" href="/"><span class="brand-mark">{{ icon("wa") }}</span>Marks to Parents</a>
+  <nav>
+  {% for key, url, label, ic in NAV %}
+    <a href="{{ url }}" class="{% if active == key %}on{% endif %}">{{ icon(ic) }}<span>{{ label }}</span></a>
+  {% endfor %}
+  </nav>
+  <form method="post" action="/logout" class="logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Log out</button></form>
+</aside>
+{% endif %}
+<main class="main">
+  <header class="topbar">
+    <a class="brand-sm" href="/"><span class="brand-mark">{{ icon("wa") }}</span>Marks to Parents</a>
+  </header>
+  {% for kind, text in flashes %}<div class="note note-{{ kind }}" role="status">{{ text }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+{% if logged_in %}
+<nav class="tabbar" aria-label="Main">
+  {% for key, url, label, ic in NAV if key in TABS %}
+  <a href="{{ url }}" class="{% if active == key %}on{% endif %}">{{ icon(ic) }}<span>{{ label }}</span></a>
+  {% endfor %}
+  <a href="/more" class="{% if active not in TABS and active %}on{% endif %}">{{ icon("more") }}<span>More</span></a>
+</nav>
+{% endif %}
+<script src="/static/app.js?v=1" defer></script>
+</body>
+</html>

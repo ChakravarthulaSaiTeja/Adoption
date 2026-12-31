@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Log in · Marks to Parents{% endblock %}
+{% block content %}
+<section class="auth card">
+  <h1>{% if first_run %}Create your password{% else %}Log in{% endif %}</h1>
+  <p class="muted">{% if first_run %}This password protects your students' marks and parents' numbers. You'll need it each time you open the app.{% else %}Marks to Parents{% endif %}</p>
+  {% if error %}<div class="note note-error" role="alert">{{ error }}</div>{% elif locked %}<div class="note note-error" role="alert">Too many wrong passwords. Login is locked for 15 minutes.</div>{% endif %}
+  <form method="post" action="/login" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    <label>Password<input type="password" name="password" autocomplete="{% if first_run %}new-password{% else %}current-password{% endif %}" required minlength="{% if first_run %}8{% else %}1{% endif %}"></label>
+    {% if first_run %}<label>Type it again<input type="password" name="password2" autocomplete="new-password" required></label>
+    <p class="hint">At least 8 characters.</p>{% endif %}
+    <button class="btn primary block">{% if first_run %}Create password{% else %}Log in{% endif %}</button>
+  </form>
+</section>
+{% endblock %}

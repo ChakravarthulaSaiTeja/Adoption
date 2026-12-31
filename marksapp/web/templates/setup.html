@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Finish setup · Marks to Parents{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Finish setup</h1>
+  <p class="muted">The app is online, but two things are needed in Vercel before it can keep your data safely.</p>
+  <ol class="steps-list">
+  {% for p in problems %}
+    <li><strong>{{ p.title }}</strong><p>{{ p.how }}</p>
+    {% if p.value %}<code class="copy">{{ p.value }}</code>{% endif %}</li>
+  {% endfor %}
+  </ol>
+  <p class="muted">After that, open <strong>Deployments</strong> in Vercel and choose <strong>Redeploy</strong>. This page disappears once everything is set.</p>
+</section>
+{% endblock %}

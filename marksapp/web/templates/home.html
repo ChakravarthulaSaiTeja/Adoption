@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{%- from "_icons.html" import icon -%}
+{% block title %}Home · Marks to Parents{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Home</h1>
+<p class="muted">{% if rnd %}{{ rnd.label }}{% else %}Every two weeks: contacts, marks files, confirm, approve, send.{% endif %}</p></div>
+<ol class="steps">
+{% for s in steps %}
+  <li><a class="step {% if s.done %}done{% elif next_step and s.number == next_step.number %}next{% endif %}" href="{{ urls[s.page] }}">
+    <span class="step-num">{% if s.done %}✓{% else %}{{ s.number }}{% endif %}</span>
+    <span class="step-body"><span class="step-title">{{ s.title }}</span><span class="step-summary">{{ s.summary }}</span></span>
+    {{ icon("chev") }}</a></li>
+{% endfor %}
+</ol>
+{% if not rnd %}<a class="btn primary block" href="/round">Start a round</a>{% elif not next_step %}<div class="note note-ok">This round is finished: every approved message has been sent. 🎉</div>{% endif %}
+{% endblock %}

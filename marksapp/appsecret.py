@@ -11,10 +11,22 @@ import secrets as _secrets
 from marksapp.db import data_dir
 
 
+_process_key = _secrets.token_urlsafe(48)
+
+
+def hosted() -> bool:
+    """Running on Vercel (or another host that sets VERCEL)."""
+    return bool(os.environ.get("VERCEL"))
+
+
 def secret_key() -> str:
     env = os.environ.get("SECRET_KEY")
     if env:
         return env
+    if hosted():
+        # Online without SECRET_KEY the app only shows its setup page; a throwaway key is enough
+        # for that, and nothing can be written to Vercel's read-only disk anyway.
+        return _process_key
     path = data_dir() / "secret_key"
     if path.exists():
         return path.read_text(encoding="utf-8").strip()
