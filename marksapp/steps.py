@@ -1,17 +1,13 @@
-"""Home: where the latest round stands, as five steps, and what to do next."""
+"""The five steps of a round, for the Home page: what's done and what to do next."""
 from __future__ import annotations
 
-import html
 import sqlite3
 from dataclasses import dataclass
-
-import streamlit as st
 
 from marksapp.contacts import list_students, unconfirmed_foreign_numbers, unconfirmed_shared_numbers
 from marksapp.outbox import get_outbox
 from marksapp.results import build_results
 from marksapp.rounds import list_exams, list_rounds
-from marksapp.ui.style import header
 
 SENT = ("sent", "accepted")
 
@@ -64,27 +60,3 @@ def round_steps(conn: sqlite3.Connection) -> tuple[sqlite3.Row | None, list[Step
     total = sum(1 for r in out.values() if r.status in ("approved", "failed", "sending", "unknown", *SENT))
     send = Step(5, "Send", f"{sent} of {total} sent", total > 0 and sent == total, "send")
     return rnd, [contacts, files, confirm, approve, send]
-
-
-def render(conn: sqlite3.Connection, pages: dict | None = None) -> None:
-    header("Home", "Where this round stands, and what to do next.")
-    rnd, steps = round_steps(conn)
-    if rnd is None:
-        st.info("No round yet. Every two weeks: check **Contacts**, add the marks files on **New round**, "
-                "confirm students, approve the messages, then send them.")
-    else:
-        st.markdown(f"**{html.escape(rnd['label'])}**")
-    next_step = next((s for s in steps if not s.done), None)
-    for s in steps:
-        state = "done" if s.done else ("next" if s is next_step else "")
-        mark = "✓" if s.done else str(s.number)
-        c1, c2 = st.columns([5, 1], vertical_alignment="center")
-        c1.markdown(
-            f'<div class="step {state}"><div class="step-num">{mark}</div><div>'
-            f'<div class="step-title">{html.escape(s.title)}</div>'
-            f'<div class="step-summary">{html.escape(s.summary)}</div></div></div>',
-            unsafe_allow_html=True)
-        if pages and s.page in pages:
-            c2.page_link(pages[s.page], label="Open", icon=":material/arrow_forward:")
-    if next_step is None and rnd is not None:
-        st.success("This round is finished: every approved message has been sent. 🎉")

@@ -1,0 +1,3 @@
+# Optional, on your own computer only: reading scanned PDFs. Needs Tesseract installed (see README).
+PyMuPDF>=1.24
+pytesseract>=0.3.10

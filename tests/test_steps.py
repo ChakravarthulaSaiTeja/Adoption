@@ -1,15 +1,7 @@
-from streamlit.testing.v1 import AppTest
-
 from marksapp.messages import message_settings
 from marksapp.outbox import approve, get_outbox, mark_sent
-from marksapp.ui.home_page import round_steps
+from marksapp.steps import round_steps
 from tests.helpers import linked_round
-
-
-def home_script():
-    from marksapp.ui.common import get_conn
-    from marksapp.ui.home_page import render
-    render(get_conn())
 
 
 def test_steps_empty(conn):
@@ -36,12 +28,3 @@ def test_steps_after_sending(conn, tmp_path):
         mark_sent(conn, get_outbox(conn, rid)[sid].id)
     _, steps = round_steps(conn)
     assert steps[4].summary == f"{len(ids)} of {len(ids)} sent" and steps[4].done
-
-
-def test_home_renders(app_env, conn, tmp_path):
-    at = AppTest.from_function(home_script).run(timeout=30)
-    assert not at.exception
-    linked_round(conn, tmp_path)
-    at = AppTest.from_function(home_script).run(timeout=30)
-    assert not at.exception
-    assert any("students to confirm" in str(m.value) for m in at.markdown)

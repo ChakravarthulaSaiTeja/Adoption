@@ -68,9 +68,22 @@ def clean_id(raw: object) -> str:
 
 
 def _excel(data: bytes, engine: str) -> Grid:
-    import pandas as pd
-    df = pd.read_excel(io.BytesIO(data), header=None, dtype=object, engine=engine)
-    return [[_cell(v) for v in row] for row in df.itertuples(index=False, name=None)]
+    """First sheet only, as text cells. Merged cells give their value in the top-left cell."""
+    if engine == "xlrd":
+        import xlrd
+        book = xlrd.open_workbook(file_contents=data)
+        sheet = book.sheet_by_index(0)
+        return [[_cell(sheet.cell_value(r, c)) for c in range(sheet.ncols)] for r in range(sheet.nrows)]
+    from openpyxl import load_workbook
+    wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    try:
+        ws = wb.worksheets[0]
+        rows = [[_cell(v) for v in row] for row in ws.iter_rows(values_only=True)]
+    finally:
+        wb.close()
+    while rows and not any(rows[-1]):
+        rows.pop()
+    return rows
 
 
 def _csv(data: bytes) -> Grid:

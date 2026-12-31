@@ -191,7 +191,7 @@ def phone_link(phone_e164: str, body: str, kind: str) -> str:
     text = quote(body, safe="")
     if kind == "web":
         return f"https://web.whatsapp.com/send?phone={digits}&text={text}"
-    if kind == "desktop":
+    if kind in ("app", "desktop"):  # the WhatsApp app: on the iPhone, or the desktop app on a Mac
         return f"whatsapp://send?phone={digits}&text={text}"
     return f"https://wa.me/{digits}?text={text}"
 

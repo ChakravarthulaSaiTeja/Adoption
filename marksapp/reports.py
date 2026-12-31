@@ -4,8 +4,6 @@ from __future__ import annotations
 import io
 import sqlite3
 
-import pandas as pd
-
 from marksapp.outbox import get_outbox
 from marksapp.phones import pretty_phone
 from marksapp.results import build_results, compute_exam_marks
@@ -18,7 +16,7 @@ HISTORY_COLUMNS = ["Round", "Exam", "Test date", "Maths", "Physics", "Chemistry"
 LOG_COLUMNS = ["Round", "Status", "WhatsApp", "Method", "Sent at", "Message"]
 
 
-def round_report(conn: sqlite3.Connection, round_id: int) -> pd.DataFrame:
+def round_report(conn: sqlite3.Connection, round_id: int) -> list[dict]:
     """Every student in the round's results, plus anyone who has a message or a send record in
     this round even if they are no longer linked (so nothing that was sent drops out)."""
     out = get_outbox(conn, round_id)
@@ -49,26 +47,33 @@ def round_report(conn: sqlite3.Connection, round_id: int) -> pd.DataFrame:
             "Attempts": rec.attempts if rec else 0,
             "Error": (rec.error or "") if rec else "",
         })
-    return pd.DataFrame(rows, columns=REPORT_COLUMNS)
+    return [{c: r[c] for c in REPORT_COLUMNS} for r in rows]
 
 
 def round_counts(conn: sqlite3.Connection, round_id: int) -> dict[str, int]:
     counts = {"Sent": 0, "Failed": 0, "Pending": 0, "Skipped": 0, "Unknown — check": 0}
-    for status in round_report(conn, round_id)["Status"]:
+    for status in (r["Status"] for r in round_report(conn, round_id)):
         counts[status] = counts.get(status, 0) + 1
     return counts
 
 
-def report_xlsx(df: pd.DataFrame) -> bytes:
+def report_xlsx(rows: list[dict], columns: list[str]) -> bytes:
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Report"
+    ws.append(columns)
+    for r in rows:
+        ws.append([r.get(c, "") for c in columns])
     buf = io.BytesIO()
-    df.to_excel(buf, index=False, engine="openpyxl")
+    wb.save(buf)
     return buf.getvalue()
 
 
-def student_history(conn: sqlite3.Connection, student_id: int) -> pd.DataFrame:
+def student_history(conn: sqlite3.Connection, student_id: int) -> list[dict]:
     s = conn.execute("SELECT stud_id FROM students WHERE id = ?", (student_id,)).fetchone()
     if s is None or not s["stud_id"]:
-        return pd.DataFrame(columns=HISTORY_COLUMNS)
+        return []
     rows = conn.execute(
         "SELECT m.*, r.label AS round_label, e.id AS e_id FROM marks m JOIN exams e ON e.id = m.exam_id "
         "JOIN rounds r ON r.id = e.round_id WHERE m.stud_id = ? "
@@ -80,10 +85,10 @@ def student_history(conn: sqlite3.Connection, student_id: int) -> pd.DataFrame:
         out.append({"Round": r["round_label"], "Exam": exam.display_name, "Test date": exam.test_date or "",
                     "Maths": em.maths.display(), "Physics": em.physics.display(),
                     "Chemistry": em.chemistry.display(), "Total": em.total.display()})
-    return pd.DataFrame(out, columns=HISTORY_COLUMNS)
+    return out
 
 
-def message_log(conn: sqlite3.Connection, student_id: int) -> pd.DataFrame:
+def message_log(conn: sqlite3.Connection, student_id: int) -> list[dict]:
     """Every message actually sent (from the permanent send history), newest first, plus any
     message still waiting, failed or unknown."""
     sent = conn.execute(
@@ -98,4 +103,4 @@ def message_log(conn: sqlite3.Connection, student_id: int) -> pd.DataFrame:
              "Message": r["body"]} for r in open_]
     rows += [{"Round": r["round_label"], "Status": "Sent", "WhatsApp": pretty_phone(r["phone"] or ""),
               "Method": r["method"] or "", "Sent at": r["sent_at"], "Message": r["body"]} for r in sent]
-    return pd.DataFrame(rows, columns=LOG_COLUMNS)
+    return rows

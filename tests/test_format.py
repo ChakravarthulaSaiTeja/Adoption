@@ -1,5 +1,5 @@
 from marksapp.settings import get_setting
-from marksapp.ui.style import bubble, status_label, whatsapp_link_html
+from marksapp.web.format import bubble, status_label, whatsapp_link_html
 
 
 def test_bubble_bold_and_escape():
@@ -32,10 +32,6 @@ def test_link_targets():
     assert 'target="_blank"' in whatsapp_link_html("https://wa.me/91?text=x", "wa.me")
 
 
-def test_default_link_kind_is_desktop(conn):
-    assert get_setting(conn, "link_kind") == "desktop"
-
-
 def test_link_html_encodes_everything():
     from urllib.parse import unquote
 
@@ -47,6 +43,8 @@ def test_link_html_encodes_everything():
     assert unquote(query_text) == text
 
 
-def test_settings_does_not_promise_tab_reuse():
-    from marksapp.ui.settings_page import LINK_KINDS
-    assert "reuses" not in LINK_KINDS["web"] and "new tab" in LINK_KINDS["web"]
+def test_app_link_kind_opens_whatsapp_app_on_iphone_and_mac(conn):
+    from marksapp.outbox import phone_link
+    assert get_setting(conn, "link_kind") == "app"
+    assert phone_link("+919876543201", "hi", "app") == "whatsapp://send?phone=919876543201&text=hi"
+    assert 'target="_self"' in whatsapp_link_html("whatsapp://send?phone=91&text=x", "app")

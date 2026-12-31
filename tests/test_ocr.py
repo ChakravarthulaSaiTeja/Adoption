@@ -7,7 +7,7 @@ from marksapp.readers.marks_layout import parse_marks_grid
 from marksapp.readers.ocr import ocr_available, ocr_pdf_to_grid
 from marksapp.results import build_results
 from marksapp.rounds import create_round
-from marksapp.ui.round_page import prepare_upload
+from marksapp.uploads import prepare_upload
 from tests.fixtures import builders
 from tests.helpers import confirm_proposed, image_only_copy, seed_contacts
 

@@ -5,7 +5,7 @@ import requests
 
 from marksapp.messages import message_settings
 from marksapp.outbox import approve, get_outbox
-from marksapp.secrets_store import load_secrets, save_secrets, secrets_path
+from marksapp.secrets_store import load_secrets, save_secrets
 from marksapp.sending.api import WhatsAppClient, send_batch, template_params, validate_param
 from marksapp.settings import get_setting, set_setting
 from tests.helpers import linked_round, make_result
@@ -114,13 +114,11 @@ def test_validate_param():
             validate_param(bad)
 
 
-@pytest.mark.sqlite_only
-def test_secrets_not_in_db(conn):
-    save_secrets({"access_token": "SECRET-TOKEN-123"})
-    assert load_secrets()["access_token"] == "SECRET-TOKEN-123"
-    assert "SECRET-TOKEN-123" not in "\n".join(conn.iterdump())
-    if os.name == "posix":
-        assert oct(secrets_path().stat().st_mode)[-3:] == "600"
+def test_secrets_encrypted_in_db(conn):
+    save_secrets(conn, {"access_token": "SECRET-TOKEN-123", "phone_number_id": "1"})
+    assert load_secrets(conn)["access_token"] == "SECRET-TOKEN-123"
+    raw = "\n".join(str(v) for (v,) in [tuple(r) for r in conn.execute("select value from settings")])
+    assert "SECRET-TOKEN-123" not in raw and "secrets_enc" in [r[0] for r in conn.execute("select key from settings")]
 
 
 def test_connection_error_is_unknown(conn, tmp_path):

@@ -50,6 +50,9 @@ CREATE TABLE IF NOT EXISTS messages (
 CREATE TABLE IF NOT EXISTS sent_log (
   id INTEGER PRIMARY KEY, message_id INTEGER, round_id INTEGER NOT NULL, student_id INTEGER NOT NULL,
   phone TEXT NOT NULL, body TEXT NOT NULL, method TEXT, api_message_id TEXT, sent_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS pending_uploads (
+  id INTEGER PRIMARY KEY, kind TEXT NOT NULL, filename TEXT NOT NULL, data BLOB NOT NULL,
+  created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY, ts TEXT NOT NULL, action TEXT NOT NULL, details TEXT NOT NULL);
 """
