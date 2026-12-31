@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ s.name }} · Approve{% endblock %}
+{% block content %}
+<div class="page-head"><a class="hint" href="/preview?round={{ rid }}">‹ Approve</a><h1>{{ s.name }}</h1>
+<p>{{ chip(status_label(key), colours.get(key, "grey")) }}</p></div>
+<div class="card">
+  <p><strong>To:</strong> {% if phone %}{{ phone }}{% else %}⚠ no valid number{% endif %} <span class="muted">· parent of {{ s.name }}</span></p>
+  {{ bubble(body) }}
+  {% for i in s.issues %}<div class="note note-{% if i.blocking %}error{% else %}warn{% endif %}">{{ i.text }}</div>{% endfor %}
+  {% if locked %}<div class="note note-info">{{ status_label(rec.status) }}{% if rec.sent_at %} on {{ rec.sent_at }}{% endif %}.</div>
+  {% else %}
+  <div class="actions">
+    <form method="post" action="/preview/{{ rid }}/student/{{ s.student_id }}/approve" style="flex:1"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn primary block" {% if s.blocking or (rec and rec.status == "approved") %}disabled{% endif %}>{% if s.status == "ready" %}Approve{% else %}Approve after checking{% endif %}</button></form>
+    <form method="post" action="/preview/{{ rid }}/student/{{ s.student_id }}/skip"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn">Skip</button></form>
+  </div>
+  {% if s.blocking %}<p class="hint">Fix the red problems first on <a href="/attention?round={{ rid }}">Needs attention</a> or <a href="/contacts">Contacts</a>.</p>{% endif %}
+  {% endif %}
+</div>
+{% endblock %}

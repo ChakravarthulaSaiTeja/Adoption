@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{%- from "_icons.html" import icon -%}
+{% block title %}Approve · Marks to Parents{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Approve</h1><p class="muted">Check each message, then approve. Nothing is sent from here.</p></div>
+{% if not rnd %}<div class="note note-info">No round yet. Start one on <a href="/round">New round</a>.</div>{% else %}
+{% if rounds|length > 1 %}<form method="get" action="/preview"><label>Round<select name="round" onchange="this.form.submit()">{% for r in rounds %}<option value="{{ r.id }}" {% if r.id == rnd.id %}selected{% endif %}>{{ r.label }}</option>{% endfor %}</select></label></form>{% endif %}
+{% if dropped %}<div class="note note-warn">{{ dropped }} approvals were cleared because marks, numbers or the message format changed. Approve them again.</div>{% endif %}
+{% if not items %}<div class="note note-info">No linked students in this round yet. Confirm students on <a href="/attention?round={{ rnd.id }}">Needs attention</a> first.</div>{% else %}
+<form method="post" action="/preview/approve-ready" class="mt"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="round" value="{{ rnd.id }}">
+  <button class="btn primary block" {% if not ready_count %}disabled{% endif %}>Approve all Ready ({{ ready_count }})</button></form>
+<p class="hint">Students who need a look are never approved in bulk: open them below.</p>
+<ul class="list">
+{% for s, key in items %}
+  <li><a class="row" href="/preview/{{ rnd.id }}/student/{{ s.student_id }}">
+    <span class="grow"><strong>{{ s.name }}</strong><span class="sub">{% for em in s.exams %}{{ em.display_name }}: {{ em.total.display() }}{% if not loop.last %} · {% endif %}{% endfor %}</span></span>
+    {{ chip(status_label(key), colours.get(key, "grey")) }}{{ icon("chev") }}</a></li>
+{% endfor %}
+</ul>
+<a class="btn block" href="/send?round={{ rnd.id }}">Next: send ›</a>
+{% endif %}{% endif %}
+{% endblock %}
