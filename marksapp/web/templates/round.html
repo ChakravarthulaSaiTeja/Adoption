@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}New round · Marks to Parents{% endblock %}
+{% block content %}
+<div class="page-head"><h1>New round</h1><p class="muted">Add this round's marks files (for example Advance and Mains). Nothing is sent from here.</p></div>
+{% if current %}
+<div class="card">
+  <div class="inline" style="justify-content:space-between"><h2 style="margin:0">{{ current.label }}</h2>{% if locked %}{{ chip("Sending started", "blue") }}{% endif %}</div>
+  {% if open_rounds|length > 1 %}<form method="get" action="/round" class="mt"><label>Switch round<select name="round" onchange="this.form.submit()">{% for r in open_rounds %}<option value="{{ r.id }}" {% if r.id == current.id %}selected{% endif %}>{{ r.label }}</option>{% endfor %}</select></label></form>{% endif %}
+  <ul class="list mt">
+  {% for e in exams %}
+    <li class="row"><span class="grow"><strong>{{ e.display_name }}</strong><span class="sub">{{ e.filename }}{% if e.via_ocr %} · scanned{% endif %}</span></span>
+    {% if not locked %}<form method="post" action="/round/exam/{{ e.id }}/remove" data-confirm="Remove {{ e.display_name }} from this round?"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn small danger">Remove</button></form>{% endif %}</li>
+  {% else %}<li class="row muted">No files yet.</li>{% endfor %}
+  </ul>
+  {% for w in warnings %}<div class="note note-warn">{{ w }}</div>{% endfor %}
+  {% if locked %}<div class="note note-info">Messages from this round have been sent, so its files can't change. Start a new round instead.</div>
+  {% else %}
+  <form method="post" action="/round/{{ current.id }}/upload" enctype="multipart/form-data" class="stack mt">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="file" name="file" accept=".xlsx,.xls,.csv,.pdf" required>
+    <button class="btn primary block">Upload and review</button>
+  </form>
+  {% endif %}
+  {% if exams %}<a class="btn block mt" href="/attention?round={{ current.id }}">Next: confirm students ›</a>{% endif %}
+</div>
+{% endif %}
+<details class="card" {% if not current %}open{% endif %}>
+  <summary>Start a new round</summary>
+  <form method="post" action="/round/start" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Name<input type="text" name="label" value="{{ default_label }}"></label>
+    <button class="btn primary block">Start round</button>
+  </form>
+</details>
+{% endblock %}

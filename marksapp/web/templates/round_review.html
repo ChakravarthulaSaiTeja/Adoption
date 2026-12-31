@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Review file · Marks to Parents{% endblock %}
+{% block content %}
+{% set pv = st.preview %}
+<div class="page-head"><a class="hint" href="/round?round={{ rid }}">‹ New round</a><h1>{{ st.filename }}</h1>
+<p class="muted">Check what was read, then add it to the round.</p></div>
+{% if pv.error %}<div class="note note-{% if pv.grid %}warn{% else %}error{% endif %}">{{ pv.error }}</div>{% endif %}
+{% for w in warnings %}<div class="note note-warn">{{ w }}</div>{% endfor %}
+{% for problem in st.problems %}<div class="note note-error">{{ problem }}</div>{% endfor %}
+
+{% if p and not p.missing_fields and not st.problems %}
+<div class="card">
+  <dl class="kv">
+    <dt>Test name</dt><dd>{{ p.test_name or "—" }}</dd>
+    <dt>Test date</dt><dd>{{ p.test_date or "—" }}</dd>
+    <dt>Max marks</dt><dd>{% for f, label in [("maths","Maths"),("physics","Physics"),("chemistry","Chemistry"),("total","Total")] %}{{ label }} {{ (p.maxes[f]|int) if p.maxes[f] is not none else "?" }}{% if not loop.last %} · {% endif %}{% endfor %}</dd>
+  </dl>
+  <p class="mt"><strong>{{ p.rows|length }} students read.</strong> First five:</p>
+  <ul class="list">
+  {% for r in p.rows[:5] %}<li class="row"><span class="grow"><strong>{{ r.name }}</strong><span class="sub">ID {{ r.stud_id }} · M {{ r.maths.display() }} · P {{ r.physics.display() }} · C {{ r.chemistry.display() }} · Total {{ r.total_in_file.display() }}</span></span></li>{% endfor %}
+  </ul>
+  {% if p.unreadable %}<div class="note note-warn">{{ p.unreadable|length }} rows couldn't be read:{% for u in p.unreadable %}<br>Row {{ u.row_no }} ({{ u.reason }}): {{ u.raw_text }}{% endfor %}</div>{% endif %}
+</div>
+
+<form method="post" action="/round/{{ rid }}/review/{{ pid }}/add" class="card stack">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if st.manual %}<input type="hidden" name="manual" value="1"><input type="hidden" name="hr" value="{{ st.header_row + 1 }}">
+  {% for f in fields %}{% if st.cmap.get(f) is not none %}<input type="hidden" name="f_{{ f }}" value="{{ st.cmap[f] }}">{% endif %}{% endfor %}{% endif %}
+  <h3>Exam</h3>
+  <div class="grid2">
+    <label>Type<select name="exam_type">{% for t in types %}<option {% if name and name.exam_type == t %}selected{% endif %}>{{ t }}</option>{% endfor %}<option value="Other" {% if name and name.exam_type not in types %}selected{% endif %}>Other</option></select></label>
+    <label>Number<input type="number" name="exam_number" min="0" max="999" inputmode="numeric" value="{{ name.number if name and name.number else '' }}"></label>
+  </div>
+  <label>Other type name (if Other)<input type="text" name="exam_other" value="{{ name.exam_type if name and name.exam_type not in types else '' }}"></label>
+  <label>Heading in the message<input type="text" name="display" value="{{ name.display if name else '' }}"></label>
+  {% if pv.duplicate %}<div class="note note-warn">This looks like a file already imported: {{ pv.duplicate.display_name }} ({{ pv.duplicate.filename }}, {{ pv.duplicate.imported_at[:10] }}).</div>
+  <label class="check"><input type="checkbox" name="replace" value="1">Replace the earlier import</label>{% endif %}
+  <button class="btn primary block">Add to round</button>
+</form>
+{% endif %}
+
+{% if st.columns %}
+<details class="card" {% if not p or p.missing_fields or st.problems or (pv.error and pv.grid) %}open{% endif %}>
+  <summary>{% if p and not p.missing_fields and not st.manual %}Change columns{% else %}Choose the columns{% endif %}</summary>
+  <form method="get" action="/round/{{ rid }}/review/{{ pid }}" class="stack">
+    <input type="hidden" name="manual" value="1">
+    <p class="hint">Tell the app which column holds what. It's remembered for files with the same headers.</p>
+    <label>Header row number<input type="number" name="hr" min="1" max="{{ st.rows_in_file }}" value="{{ st.header_row + 1 }}"></label>
+    <div class="grid2">
+    {% for f in fields %}
+      <label>{{ labels[f] }}<select name="f_{{ f }}"><option value="">—</option>{% for c, label in st.columns %}<option value="{{ c }}" {% if st.cmap.get(f) == c %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    {% endfor %}
+    </div>
+    <button class="btn block">Use these columns</button>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

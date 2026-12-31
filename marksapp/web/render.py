@@ -42,9 +42,9 @@ def flash(request: Request, kind: str, text: str) -> None:
     request.session["flash"] = [*request.session["flash"], [kind, text]]
 
 
-def render(request: Request, name: str, active: str = "", status_code: int = 200, **ctx) -> HTMLResponse:
+def render(request: Request, template: str, active: str = "", status_code: int = 200, **ctx) -> HTMLResponse:
     flashes = request.session.pop("flash", []) if "session" in request.scope else []
-    html = env.get_template(name).render(
+    html = env.get_template(template).render(
         request=request, csrf=csrf_token(request), flashes=flashes, active=active,
         logged_in=is_logged_in(request), **ctx)
     return HTMLResponse(html, status_code=status_code)
