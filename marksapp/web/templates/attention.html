@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Needs attention · Marks to Parents{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Needs attention</h1><p class="muted">Confirm who is who and fix anything shown. Nothing is sent from here.</p></div>
+{% if not rnd %}<div class="note note-info">No round yet. Start one on <a href="/round">New round</a>.</div>{% else %}
+{% if rounds|length > 1 %}<form method="get" action="/attention" class="mt"><label>Round<select name="round" onchange="this.form.submit()">{% for r in rounds %}<option value="{{ r.id }}" {% if r.id == rnd.id %}selected{% endif %}>{{ r.label }}</option>{% endfor %}</select></label></form>{% endif %}
+
+<h2>1. Confirm students ({{ rr.links_to_confirm|length }})</h2>
+{% if rr.links_to_confirm %}
+<p class="hint">Each link is shown once, the certain ones too. After saving, these students are recognised by their ID in every future round.</p>
+<form method="post" action="/attention/links" class="stack">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="round" value="{{ rnd.id }}">
+  <ul class="list">
+  {% for m in rr.links_to_confirm %}
+    <li class="row" style="align-items:flex-start">
+    {% if m.status == "proposed" %}
+      <label class="check grow"><input type="checkbox" name="link_{{ m.stud_id }}" value="yes" checked>
+        <span><strong>{{ m.names|join(" / ") }}</strong><span class="sub">ID {{ m.stud_id }} → {{ names.get(m.student_id) }}</span></span></label>
+    {% else %}
+      <div class="grow stack" style="gap:6px"><span><strong>{{ m.names|join(" / ") }}</strong><span class="sub">ID {{ m.stud_id }}</span></span>
+      {% for r in m.reasons %}<span class="hint">⚠ {{ r }}</span>{% endfor %}
+      {% if "more than once" in m.reasons|join(" ") %}<span class="hint">{{ dup_hint }}</span>{% endif %}
+      <select name="link_{{ m.stud_id }}"><option value="decide" selected>Decide later</option><option value="not_mine">Not on my list</option>
+        {% for c in m.candidates %}<option value="{{ c.student_id }}">{{ names.get(c.student_id) }} ({{ c.score|round|int }}% similar)</option>{% endfor %}</select></div>
+    {% endif %}</li>
+  {% endfor %}
+  </ul>
+  <button class="btn primary block">Save links</button>
+</form>
+{% else %}<p class="muted">Nothing to confirm.</p>{% endif %}
+
+{% if rr.name_flags %}
+<h2>Name differs from saved name</h2>
+{% for sid, flagged in rr.name_flags.items() %}{% set s = by_id.get(sid) %}{% if s %}
+<div class="card">{% for n in flagged %}
+  <p><strong>{{ s.name }}</strong> is linked to ID {{ s.stud_id }}, but a file in this round says <strong>{{ n }}</strong>.</p>
+  <form method="post" action="/attention/accept-name"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="round" value="{{ rnd.id }}"><input type="hidden" name="student_id" value="{{ sid }}"><input type="hidden" name="name" value="{{ n }}"><button class="btn block">Yes, {{ n }} is {{ s.name }}</button></form>
+{% endfor %}<p class="hint">If it isn't the same student, unlink the ID in <a href="/contacts/{{ sid }}/edit">Contacts</a>.</p></div>
+{% endif %}{% endfor %}
+{% endif %}
+
+<h2>2. Marks and numbers to fix ({{ to_fix|length }})</h2>
+{% for s in to_fix %}
+<div class="card">
+  <h3>{{ s.name }}</h3>
+  {% for i in s.issues if i.code in contact_codes %}<div class="note note-error">{{ i.text }} — <a href="/contacts{% if i.code in ('no_phone','foreign_phone') %}/{{ s.student_id }}/edit{% endif %}">fix it on Contacts</a>.</div>{% endfor %}
+  {% for em in s.exams %}{% set codes = em.issues|map(attribute="code")|list %}
+    {% if "total_mismatch" in codes %}
+    <div class="note note-warn">{{ (em.issues|selectattr("code", "equalto", "total_mismatch")|first).text }}</div>
+    <form method="post" action="/attention/total" class="actions"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="round" value="{{ rnd.id }}"><input type="hidden" name="mark_row_id" value="{{ em.mark_row_id }}">
+      <button class="btn" name="choice" value="file">Use file total {{ em.total_in_file.display() }}</button><button class="btn" name="choice" value="sum">Use sum {{ em.computed_total.display() }}</button></form>
+    {% endif %}
+    {% if em.mark_row_id and (codes|select("in", mark_codes)|list) %}
+    {% for i in em.issues if i.code in mark_codes %}<div class="note note-warn">{{ i.text }}</div>{% endfor %}
+    <form method="post" action="/attention/marks" class="stack"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="round" value="{{ rnd.id }}"><input type="hidden" name="mark_row_id" value="{{ em.mark_row_id }}">
+      <div class="grid3"><label>Maths<input type="text" name="maths" value="{{ em.maths.display() }}"></label><label>Physics<input type="text" name="physics" value="{{ em.physics.display() }}"></label><label>Chemistry<input type="text" name="chemistry" value="{{ em.chemistry.display() }}"></label></div>
+      <p class="hint">A number, AB (absent) or NA (not available).</p><button class="btn block">Save marks</button></form>
+    {% endif %}
+  {% endfor %}
+</div>
+{% else %}<p class="muted">Nothing to fix.</p>{% endfor %}
+
+{% if others %}
+<h2>Everything else to check ({{ others|length }})</h2>
+{% for s, notes, hints in others %}<div class="card"><h3>{{ s.name }}</h3>{% for i in notes %}<div class="note note-warn">{{ i.text }}</div>{% endfor %}{% for h in hints %}<p class="hint">{{ h }}</p>{% endfor %}</div>{% endfor %}
+{% endif %}
+
+<h2>3. Not found on your list ({{ rr.not_found|length }})</h2>
+{% for m in rr.not_found %}
+<div class="card">
+  <p><strong>{{ m.names|join(" / ") }}</strong> · ID {{ m.stud_id }} — no message will be prepared.</p>
+  <form method="post" action="/attention/ignore"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="round" value="{{ rnd.id }}"><input type="hidden" name="stud_id" value="{{ m.stud_id }}"><input type="hidden" name="name" value="{{ m.names[0] }}"><button class="btn block">Not my student</button></form>
+  {% if unlinked %}
+  <form method="post" action="/attention/link" class="stack mt"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="round" value="{{ rnd.id }}"><input type="hidden" name="stud_id" value="{{ m.stud_id }}">
+    <label>Or link to<select name="student_id" required><option value="" selected disabled>Choose a student</option>{% for s in unlinked %}<option value="{{ s.id }}">{{ s.name }} ({{ similarity(m.names[0], s.name)|round|int }}% similar)</option>{% endfor %}</select></label>
+    <label class="check"><input type="checkbox" name="confirm" value="yes" required>Yes, this is the same student</label>
+    <button class="btn block">Link</button></form>
+  {% endif %}
+</div>
+{% else %}<p class="muted">Everyone in the files was found or is waiting above.</p>{% endfor %}
+
+{% if rr.not_in_any_file %}<details class="card"><summary>On your list but not in any file ({{ rr.not_in_any_file|length }})</summary><p class="hint">No message is prepared for them: the app can't tell “absent” from “name not recognised”.</p><p>{% for s in rr.not_in_any_file %}{{ s.name }}{% if not loop.last %}, {% endif %}{% endfor %}</p></details>{% endif %}
+{% if rr.ignored %}<details class="card"><summary>Not my students ({{ rr.ignored|length }})</summary>{% for m in rr.ignored %}<form method="post" action="/attention/unignore" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="round" value="{{ rnd.id }}"><input type="hidden" name="stud_id" value="{{ m.stud_id }}"><span>{{ m.names|join(" / ") }} · ID {{ m.stud_id }}</span><button class="btn small" style="flex:0 0 auto">Undo</button></form>{% endfor %}</details>{% endif %}
+{% if rr.unreadable %}<div class="card"><h3>⚠ Rows that couldn't be read ({{ rr.unreadable|length }})</h3>{% for u in rr.unreadable %}<p class="hint">{{ u.display_name }} · row {{ u.row_no }} ({{ u.reason }}): {{ u.raw_text }}</p>{% endfor %}</div>{% endif %}
+
+<div class="note note-info mt">{{ ready }} of {{ rr.students|length }} linked students are ready. <a href="/preview?round={{ rnd.id }}">Continue to Approve ›</a></div>
+{% endif %}
+{% endblock %}
